@@ -104,6 +104,9 @@ jobs:
           flutter create --platforms=windows --org tz.go.gpsa --project-name storeledger_app .
           rm -rf lib test && cp -r /tmp/keep/lib ./lib && cp /tmp/keep/pubspec.yaml ./pubspec.yaml
           sed -i 's/L"storeledger_app"/L"GPSA STORE LEDGER"/' windows/runner/main.cpp
+          # Publisher shown in the exe's Properties > Details (and Windows app lists)
+          sed -i -E 's/(VALUE "CompanyName", )"[^"]*"/\1"John Chambala James"/; s/(VALUE "LegalCopyright", )"[^"]*"/\1"Copyright (C) John Chambala James. All rights reserved."/' windows/runner/Runner.rc
+          grep -n 'CompanyName\|LegalCopyright' windows/runner/Runner.rc
           cp assets/icon/app_icon.ico windows/runner/resources/app_icon.ico
       - run: flutter pub get
       - name: App icon (logo on exe, taskbar, Start menu, desktop shortcut, installer)
