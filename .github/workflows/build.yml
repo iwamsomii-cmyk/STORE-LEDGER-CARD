@@ -81,6 +81,7 @@ jobs:
           --dart-define=NATIVE_HASH=${{ needs.meta.outputs.native }}
           --dart-define=JS_HASH=${{ needs.meta.outputs.js }}
           --dart-define=GITHUB_REPO=${{ github.repository }}
+          --dart-define=BUILD_NO=${{ github.run_number }}
       - uses: actions/upload-artifact@v4
         with:
           name: GPSA-STORE-LEDGER-android-apk
@@ -119,7 +120,7 @@ jobs:
           # Visual Studio 18 turned the <experimental/coroutine> deprecation into an error.
           # cl.exe reads the CL variable, so this silences it for every plugin.
           CL: /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS
-        run: flutter build windows --release --dart-define=NATIVE_HASH=${{ needs.meta.outputs.native }} --dart-define=JS_HASH=${{ needs.meta.outputs.js }} --dart-define=GITHUB_REPO=${{ github.repository }}
+        run: flutter build windows --release --dart-define=NATIVE_HASH=${{ needs.meta.outputs.native }} --dart-define=JS_HASH=${{ needs.meta.outputs.js }} --dart-define=GITHUB_REPO=${{ github.repository }} --dart-define=BUILD_NO=${{ github.run_number }}
       - name: Zip
         shell: pwsh
         run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath GPSA-STORE-LEDGER-windows.zip
@@ -165,6 +166,8 @@ jobs:
           import json, os
           base = f"https://github.com/{os.environ['REPO']}/releases/download/latest"
           os.rename('dist/app-release.apk', 'dist/GPSA-STORE-LEDGER.apk')
+          apk_size = os.path.getsize('dist/GPSA-STORE-LEDGER.apk')
+          win_size = os.path.getsize('dist/GPSA-STORE-LEDGER-windows.zip')
           names = ['inject.js','logo-b64.js','ledger-core.js','xlsx-reader.js','ledger-xlsx.js','content.js']
           files = {n: open('assets/js/' + n, encoding='utf-8').read() for n in names}
           json.dump({'native': os.environ['NATIVE'], 'js': os.environ['JS'], 'files': files},
@@ -173,14 +176,27 @@ jobs:
                   'build': int(os.environ['RUN_NO']),
                   'notes': (os.environ.get('NOTES') or '').split('\n')[0][:200],
                   'apk': base + '/GPSA-STORE-LEDGER.apk',
-                  'windows': base + '/GPSA-STORE-LEDGER-windows.zip'}
+                  'windows': base + '/GPSA-STORE-LEDGER-windows.zip',
+                  'apkSize': apk_size, 'windowsSize': win_size}
           json.dump(info, open('dist/version.json', 'w', encoding='utf-8'), ensure_ascii=False)
           PY
           ls -la dist
+      # 1) the big files first ...
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
           name: GPSA STORE LEDGER - latest
           body: "Automatic build. Download the app here, or just open the app: it updates itself."
           make_latest: true
-          files: dist/*
+          files: |
+            dist/GPSA-STORE-LEDGER.apk
+            dist/GPSA-STORE-LEDGER-windows.zip
+            dist/GPSA-STORE-LEDGER-Setup.exe
+      # 2) ... and only THEN the small feed files, so an app never sees a new version.json before its files exist
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          make_latest: true
+          files: |
+            dist/version.json
+            dist/js-bundle.json
